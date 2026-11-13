@@ -1,0 +1,5 @@
+_opam
+_build
+_tests
+_coverage
+*.install

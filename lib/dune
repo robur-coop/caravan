@@ -1,0 +1,4 @@
+(library
+ (name caravan)
+ (public_name caravan)
+ (libraries fmt digestif unix))
