@@ -7,6 +7,7 @@ bug-reports:  "https://github.com/robur-coop/caravan/issues"
 dev-repo:     "git+https://github.com/robur-coop/caravan.git"
 doc:          "https://docs.osau.re/local/caravan/"
 synopsis:     "Inject secret values into compiled binaries"
+license:      "AGPL-3.0-or-later"
 
 build: [
   ["dune" "subst"] {dev}
