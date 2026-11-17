@@ -33,8 +33,7 @@ let write_file ?(perm = 0o644) path contents =
   with
   | Sys_error msg ->
       let fn n = inhibit @@ fun () -> Sys.remove n in
-      Option.iter fn !tmp;
-      error_msg msg
+      Option.iter fn !tmp; error_msg msg
   | Unix.Unix_error (err, func, arg) ->
       let fn n = inhibit @@ fun () -> Sys.remove n in
       Option.iter fn !tmp;
@@ -53,8 +52,8 @@ let save ~src ?dst buf =
   let perm = Option.value ~default:0o755 (perm_of src) in
   write_file ~perm dst buf
 
-let find_slot buf name =
-  match List.filter (fun s -> s.Slot.name = name) (Slot.scan buf) with
+let find_slot slots name =
+  match List.filter (fun s -> s.Slot.name = name) slots with
   | [ slot ] -> Ok slot
   | [] -> error_msgf "slot %S not found" name
   | _ -> error_msgf "slot %S is ambiguous (multiple occurrences)" name
@@ -94,18 +93,20 @@ let set path name value file output =
     | Some _, Some _ -> error_msgf "a value and --file are mutually exclusive"
   in
   let* buf = load path in
-  let* slot = find_slot buf name in
+  let slots = Slot.scan buf in
+  let* slot = find_slot slots name in
   let* () = Slot.fill buf slot value in
   let* () = save ~src:path ?dst:output buf in
   Ok 0
 
 let reset path name output =
   let* buf = load path in
+  let slots = Slot.scan buf in
   let* slots =
     match name with
     | None -> Ok (Slot.scan buf)
     | Some name ->
-        let* slot = find_slot buf name in
+        let* slot = find_slot slots name in
         Ok [ slot ]
   in
   List.iter (Slot.clear buf) slots;
@@ -132,6 +133,29 @@ let generate name capacity output =
   let* () = write "c" (Gen.c_source ~name ~capacity) in
   let* () = write "ml" (Gen.ml_source ~name ~capacity) in
   Ok 0
+
+let transmit input output =
+  let* buf_in = load input in
+  let* buf_out = load output in
+  let slots_in = Slot.scan buf_in in
+  let slots_out = Slot.scan buf_out in
+  let fn slot_out =
+    if not slot_out.Slot.filled then
+      match find_slot slots_in slot_out.Slot.name with
+      | Ok ({ Slot.filled= true; _ } as slot_in) ->
+          let value = Slot.value buf_in slot_in in
+          let fn value =
+            match Slot.fill buf_out slot_out value with
+            | Ok () -> ()
+            | Error (`Msg msg) ->
+                Logs.warn (fun m ->
+                    m "Impossible to fill %s into %a: %s" slot_out.Slot.name
+                      Fpath.pp output msg)
+          in
+          Option.iter fn value
+      | _ -> ()
+  in
+  List.iter fn slots_out; Ok 0
 
 open Cmdliner
 
@@ -194,9 +218,11 @@ let set_cmd =
     let doc = "Read the value to inject from $(docv)." in
     Arg.(value & opt (some fpath) None & info [ "f"; "file" ] ~doc ~docv:"FILE")
   in
-  Cmd.v (Cmd.info "set" ~doc)
-    Term.(
-      const set $ binary 0 $ slot_name 1 $ value $ file $ output |> term_result)
+  let term =
+    let open Term in
+    const set $ binary 0 $ slot_name 1 $ value $ file $ output |> term_result
+  in
+  Cmd.v (Cmd.info "set" ~doc) term
 
 let reset_cmd =
   let doc =
@@ -226,11 +252,22 @@ let generate_cmd =
   Cmd.v (Cmd.info "generate" ~doc)
     Term.(const generate $ name $ size $ output |> term_result)
 
+let transmit_cmd =
+  let doc =
+    "Transmit values from the $(i,input) binary to the $(i,output) binary."
+  in
+  let info = Cmd.info "transmit" ~doc in
+  let term = Term.(const transmit $ binary 0 $ binary 1 |> term_result) in
+  Cmd.v info term
+
 let () =
   let doc = "Inject values into compiled binaries." in
   let info = Cmd.info "caravan" ~doc in
   let cmd =
     Cmd.group info
-      [ show_cmd; hash_cmd; compare_cmd; set_cmd; reset_cmd; generate_cmd ]
+      [
+        show_cmd; hash_cmd; compare_cmd; set_cmd; reset_cmd; generate_cmd
+      ; transmit_cmd
+      ]
   in
   exit (Cmd.eval' cmd)
