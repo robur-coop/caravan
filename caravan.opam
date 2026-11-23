@@ -22,5 +22,6 @@ depends: [
   "fmt"
   "digestif"
   "fpath"
+  "logs"
 ]
 x-maintenance-intent: [ "(latest)" ]
