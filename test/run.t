@@ -73,3 +73,12 @@
   [1]
 
   $ caravan show $(which caravan)
+
+  $ caravan reset binary.elf
+  $ cp binary.elf binary2.elf
+  $ caravan set binary.elf foo "Hello"
+  $ caravan set binary.elf bar "World"
+  $ caravan transmit binary.elf binary2.elf
+  $ caravan show binary2.elf
+  0xc01e0: foo (12 bytes) (filled)
+  0xc0220: bar (12 bytes) (filled)

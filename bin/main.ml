@@ -155,7 +155,9 @@ let transmit input output =
           Option.iter fn value
       | _ -> ()
   in
-  List.iter fn slots_out; Ok 0
+  List.iter fn slots_out;
+  let* () = save ~src:output ~dst:output buf_out in
+  Ok 0
 
 open Cmdliner
 
