@@ -8,7 +8,7 @@
    48      4     length of the value
    52      N     payload (capacity bytes) *)
 
-let error_msgf fmt = Fmt.kstr (fun msg -> Error (`Msg msg)) fmt
+let error_msgf fmt = Format.kasprintf (fun msg -> Error (`Msg msg)) fmt
 
 (* Built at runtime so that the magic never appears verbatim in the caravan
    executable itself. *)
@@ -115,16 +115,5 @@ let normalize buf =
   let buf = Bytes.copy buf in
   List.iter (clear buf) (scan buf);
   buf
-
-type algorithm = SHA256 | SHA512 | MD5
-
-let algorithms = [ ("sha256", SHA256); ("sha512", SHA512); ("md5", MD5) ]
-
-let hash ?(algorithm = SHA256) buf =
-  let buf = normalize buf in
-  match algorithm with
-  | SHA256 -> Digestif.SHA256.(to_hex (digest_bytes buf))
-  | SHA512 -> Digestif.SHA512.(to_hex (digest_bytes buf))
-  | MD5 -> Digestif.MD5.(to_hex (digest_bytes buf))
 
 let equal a b = Bytes.equal (normalize a) (normalize b)

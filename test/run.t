@@ -8,14 +8,11 @@
   bar: <none>
 
   $ cp binary binary.elf
-  $ caravan hash binary.elf > hash0
-  $ ocaml sha256sum.ml binary | diff - hash0
   $ caravan show binary.elf | ocaml addr.ml
   address: foo (12 bytes) (empty)
   address: bar (12 bytes) (empty)
 
   $ caravan set binary.elf foo "Hello World"
-  $ caravan hash binary.elf | diff - hash0
   $ caravan show binary.elf | ocaml addr.ml
   address: foo (12 bytes) (filled)
   address: bar (12 bytes) (empty)
@@ -24,11 +21,6 @@
   bar: <none>
   $ ocaml compare.ml binary binary.elf
   [1]
-
-  $ caravan hash -a sha512 binary.elf > h512
-  $ ocaml sha512sum.ml binary | diff - h512
-  $ caravan hash -a md5 binary.elf > hmd5
-  $ ocaml md5sum.ml binary | diff - hmd5
 
   $ caravan set binary.elf bar "Hello World" -o binary2.elf
   $ ./binary2.elf

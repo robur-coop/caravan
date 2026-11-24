@@ -18,9 +18,4 @@ val clear : bytes -> t -> unit
 val fill : bytes -> t -> string -> (unit, [> `Msg of string ]) result
 val value : bytes -> t -> string option
 val normalize : bytes -> bytes
-
-type algorithm = SHA256 | SHA512 | MD5
-
-val algorithms : (string * algorithm) list
-val hash : ?algorithm:algorithm -> bytes -> string
 val equal : bytes -> bytes -> bool
