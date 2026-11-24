@@ -2,7 +2,7 @@ open Caravan
 
 let ( let* ) = Result.bind
 let error_msg msg = Error (`Msg msg)
-let error_msgf fmt = Fmt.kstr error_msg fmt
+let error_msgf fmt = Format.kasprintf error_msg fmt
 let inhibit fn = try fn () with _exn -> ()
 
 let read_file path =
@@ -44,11 +44,8 @@ let perm_of path =
   | { Unix.st_perm; _ } -> Some st_perm
   | exception Unix.Unix_error _ -> None
 
-let load path = read_file (Fpath.to_string path)
-
 let save ~src ?dst buf =
-  let src = Fpath.to_string src in
-  let dst = Option.fold ~none:src ~some:Fpath.to_string dst in
+  let dst = Option.value ~default:src dst in
   let perm = Option.value ~default:0o755 (perm_of src) in
   write_file ~perm dst buf
 
@@ -59,26 +56,21 @@ let find_slot slots name =
   | _ -> error_msgf "slot %S is ambiguous (multiple occurrences)" name
 
 let show path =
-  let* buf = load path in
-  List.iter
-    (fun s ->
-      Fmt.pr "0x%x: %s (%d bytes) (%s)\n" s.Slot.offset s.Slot.name
-        s.Slot.capacity
-        (if s.Slot.filled then "filled" else "empty"))
-    (Slot.scan buf);
-  Ok 0
-
-let hash algorithm path =
-  let* buf = load path in
-  Fmt.pr "%s\n" (Slot.hash ~algorithm buf);
+  let* buf = read_file path in
+  let fn slot =
+    Format.printf "0x%x: %s (%d bytes) (%s)\n" slot.Slot.offset slot.Slot.name
+      slot.Slot.capacity
+      (if slot.Slot.filled then "filled" else "empty")
+  in
+  List.iter fn (Slot.scan buf);
   Ok 0
 
 let compare a b =
-  let* ba = load a in
-  let* bb = load b in
+  let* ba = read_file a in
+  let* bb = read_file b in
   if Slot.equal ba bb then Ok 0
   else begin
-    Fmt.epr "%a and %a differ\n%!" Fpath.pp a Fpath.pp b;
+    Format.eprintf "%s and %s differ\n%!" a b;
     Ok 1
   end
 
@@ -86,13 +78,13 @@ let set path name value file output =
   let* value =
     match (value, file) with
     | Some v, None -> Ok v
-    | None, Some f ->
-        let* b = load f in
+    | None, Some filename ->
+        let* b = read_file filename in
         Ok (Bytes.to_string b)
     | None, None -> error_msgf "a value or --file is required"
     | Some _, Some _ -> error_msgf "a value and --file are mutually exclusive"
   in
-  let* buf = load path in
+  let* buf = read_file path in
   let slots = Slot.scan buf in
   let* slot = find_slot slots name in
   let* () = Slot.fill buf slot value in
@@ -100,7 +92,7 @@ let set path name value file output =
   Ok 0
 
 let reset path name output =
-  let* buf = load path in
+  let* buf = read_file path in
   let slots = Slot.scan buf in
   let* slots =
     match name with
@@ -125,9 +117,9 @@ let generate name capacity output =
     if capacity > 0 && capacity <= 0xffff_ffff then Ok ()
     else error_msgf "invalid size %d" capacity
   in
-  let base = Option.value ~default:(Fpath.v name) output in
+  let base = Option.value ~default:name output in
   let write ext contents =
-    let path = Fpath.to_string (Fpath.add_ext ext base) in
+    let path = base ^ "." ^ ext in
     write_file path (Bytes.unsafe_of_string contents)
   in
   let* () = write "c" (Gen.c_source ~name ~capacity) in
@@ -135,8 +127,8 @@ let generate name capacity output =
   Ok 0
 
 let transmit input output =
-  let* buf_in = load input in
-  let* buf_out = load output in
+  let* buf_in = read_file input in
+  let* buf_out = read_file output in
   let slots_in = Slot.scan buf_in in
   let slots_out = Slot.scan buf_out in
   let fn slot_out =
@@ -148,9 +140,8 @@ let transmit input output =
             match Slot.fill buf_out slot_out value with
             | Ok () -> ()
             | Error (`Msg msg) ->
-                Logs.warn (fun m ->
-                    m "Impossible to fill %s into %a: %s" slot_out.Slot.name
-                      Fpath.pp output msg)
+                Format.eprintf "Impossible to fill %s into %s: %s\n%!"
+                  slot_out.Slot.name output msg
           in
           Option.iter fn value
       | _ -> ()
@@ -161,18 +152,24 @@ let transmit input output =
 
 open Cmdliner
 
-let fpath = Arg.conv ~docv:"PATH" (Fpath.of_string, Fpath.pp)
+let existing_filename =
+  let parser str =
+    if Sys.file_exists str && Sys.is_regular_file str then Ok str
+    else error_msgf "%s does not exist" str
+  in
+  Arg.conv (parser, Format.pp_print_string)
 
 let binary n =
   let doc = "The ELF binary." in
-  Arg.(required & pos n (some fpath) None & info [] ~doc ~docv:"BINARY")
+  Arg.(
+    required & pos n (some existing_filename) None & info [] ~doc ~docv:"BINARY")
 
 let output =
   let doc =
     "Write the result to $(docv) instead of modifying the binary in place."
   in
   let open Arg in
-  value & opt (some fpath) None & info [ "o"; "output" ] ~doc ~docv:"OUTPUT"
+  value & opt (some filepath) None & info [ "o"; "output" ] ~doc ~docv:"OUTPUT"
 
 let slot_name_info = Arg.info [] ~doc:"The slot name." ~docv:"NAME"
 let slot_name n = Arg.(required & pos n (some string) None & slot_name_info)
@@ -183,21 +180,6 @@ let opt_slot_name n = Arg.(value & pos n (some string) None & slot_name_info)
 let show_cmd =
   let doc = "List the slots available in a binary." in
   Cmd.v (Cmd.info "show" ~doc) Term.(const show $ binary 0 |> term_result)
-
-let hash_cmd =
-  let doc = "Compute the hash of a binary, ignoring the injected values." in
-  let algorithm =
-    let doc =
-      Fmt.str "The hash algorithm, $(docv) must be %s."
-        (Arg.doc_alts_enum Slot.algorithms)
-    in
-    let open Arg in
-    value
-    & opt (enum Slot.algorithms) Slot.SHA256
-    & info [ "a"; "algorithm" ] ~doc ~docv:"ALGORITHM"
-  in
-  Cmd.v (Cmd.info "hash" ~doc)
-    Term.(const hash $ algorithm $ binary 0 |> term_result)
 
 let compare_cmd =
   let doc = "Compare two binaries, ignoring the injected values." in
@@ -218,7 +200,10 @@ let set_cmd =
   in
   let file =
     let doc = "Read the value to inject from $(docv)." in
-    Arg.(value & opt (some fpath) None & info [ "f"; "file" ] ~doc ~docv:"FILE")
+    let open Arg in
+    value
+    & opt (some existing_filename) None
+    & info [ "f"; "file" ] ~doc ~docv:"FILE"
   in
   let term =
     let open Term in
@@ -249,7 +234,9 @@ let generate_cmd =
        $(i,NAME)."
     in
     let open Arg in
-    value & opt (some fpath) None & info [ "o"; "output" ] ~doc ~docv:"BASENAME"
+    value
+    & opt (some filepath) None
+    & info [ "o"; "output" ] ~doc ~docv:"BASENAME"
   in
   Cmd.v (Cmd.info "generate" ~doc)
     Term.(const generate $ name $ size $ output |> term_result)
@@ -267,9 +254,6 @@ let () =
   let info = Cmd.info "caravan" ~doc in
   let cmd =
     Cmd.group info
-      [
-        show_cmd; hash_cmd; compare_cmd; set_cmd; reset_cmd; generate_cmd
-      ; transmit_cmd
-      ]
+      [ show_cmd; compare_cmd; set_cmd; reset_cmd; generate_cmd; transmit_cmd ]
   in
   exit (Cmd.eval' cmd)

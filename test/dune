@@ -1,10 +1,2 @@
 (cram
- (deps
-  compare.ml
-  addr.ml
-  hash.ml
-  md5sum.ml
-  sha256sum.ml
-  sha512sum.ml
-  main.ml
-  %{bin:caravan}))
+ (deps compare.ml addr.ml main.ml %{bin:caravan}))

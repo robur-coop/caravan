@@ -2,4 +2,4 @@
  (name main)
  (public_name caravan)
  (package caravan)
- (libraries caravan cmdliner logs fmt fpath))
+ (libraries caravan cmdliner logs))

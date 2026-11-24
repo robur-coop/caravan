@@ -19,9 +19,5 @@ depends: [
   "dune" {>= "3.0"}
   "ocaml" {>= "4.14"}
   "cmdliner" {>= "1.1.0"}
-  "fmt"
-  "digestif"
-  "fpath"
-  "logs"
 ]
 x-maintenance-intent: [ "(latest)" ]
