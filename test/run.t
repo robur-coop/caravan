@@ -71,6 +71,6 @@
   $ caravan set binary.elf foo "Hello"
   $ caravan set binary.elf bar "World"
   $ caravan transmit binary.elf binary2.elf
-  $ caravan show binary2.elf
-  0xc01e0: foo (12 bytes) (filled)
-  0xc0220: bar (12 bytes) (filled)
+  $ caravan show binary2.elf | ocaml addr.ml
+  address: foo (12 bytes) (filled)
+  address: bar (12 bytes) (filled)
