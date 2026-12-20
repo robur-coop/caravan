@@ -1,0 +1,8 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: caravan
+Upstream-Contact: Robur Team <team@robur.coop>
+Source: https://github.com/robur-coop/caravan
+
+Files: *
+Copyright: "Romain Calascibetta <romain.calascibetta@gmail.com>"
+License: AGPL-3.0-or-later

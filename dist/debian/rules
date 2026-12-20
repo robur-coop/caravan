@@ -1,0 +1,15 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	dune build -p caravan
+
+override_dh_auto_install:
+	install -D -m 0755 _build/default/bin/main.exe debian/aussi/usr/bin/caravan
+
+override_dh_auto_clean:
+	dune clean
+
+override_dh_auto_test:
