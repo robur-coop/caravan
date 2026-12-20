@@ -1,0 +1,16 @@
+name:         caravan
+version:      %%VERSION_NUM%%
+origin:       local/caravan
+comment:      Inject secret values into compiled binaries
+www:          https://github.com/robur-coop/caravan
+maintainer:   Robur <team@robur.coop>
+prefix:       /usr/local
+licenselogic: single
+licenses:     [AGPLv3+]
+flatsize:     %%FLATSIZE%%
+categories:   [local]
+desc = <<EOD
+A simple tool to inject secret values into unikernels which require some (like
+private keys).
+
+EOD;
