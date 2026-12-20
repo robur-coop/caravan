@@ -1,5 +1,5 @@
 Package: caravan
-Version: 0.0.1-1-g554092e-dirty
+Version: %%VERSION_NUM%%
 Section: unknown
 Priority: optional
 Maintainer: Robur Team <team@robur.coop>
