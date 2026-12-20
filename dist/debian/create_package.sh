@@ -25,7 +25,6 @@ install $bdir/caravan $bindir/caravan
 install -m 0644 $basedir/dist/debian/control $debiandir/control
 install -m 0644 $basedir/dist/debian/changelog $debiandir/changelog
 install -m 0644 $basedir/dist/debian/copyright $debiandir/copyright
-install -m 0755 $basedir/dist/debian/postinst $debiandir/postinst
 
 ARCH=$(dpkg-architecture -q DEB_TARGET_ARCH)
 sed -i -e "s/^Architecture:.*/Architecture: ${ARCH}/" $debiandir/control
